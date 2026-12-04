@@ -107,6 +107,12 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { padding: 7px 11px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 14px; }
   .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip.warn { border-color: #a8863a; color: #f3d48a; }
+  .chip.warn:active { background: #3a3018; }
+  .card-flags { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 14px 10px; flex: none; border-top: 1px solid var(--line); }
+  main:has(.sheet.open) .card-flags { visibility: hidden; pointer-events: none; }
+  .card-flags .chip { min-height: 40px; padding: 8px 14px; }
+  .info { border-top: 0; }
   .note { width: 100%; margin-top: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px;
     padding: 10px 12px; color: var(--text); font: inherit; font-size: 16px; }
 
@@ -137,8 +143,8 @@
   .saved-item .top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .saved-item .top { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
   .saved-item .top a { margin-left: auto; }
-  .seg { display: flex; gap: 6px; margin-bottom: 6px; }
-  .seg button { flex: 1; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 7px; font-size: 13px; }
+  .seg { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .seg button { flex: 1; min-width: 70px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 7px; font-size: 13px; }
   .seg button.on { border-color: var(--accent); color: var(--accent); }
 
   /* window switcher + hooks */
@@ -278,7 +284,7 @@
 <div class="modal" id="saved">
   <div class="box">
     <h2>Saved<span class="spacer"></span><button class="icon-btn" data-close>✕</button></h2>
-    <div class="seg"><button data-f="superlike" class="on">★ Super</button><button data-f="like">♥ Liked</button><button data-f="dislike">✕ Disliked</button></div>
+    <div class="seg"><button data-f="superlike" class="on">★ Super</button><button data-f="like">♥ Liked</button><button data-f="dislike">✕ Disliked</button><button data-f="unavailable">Not loading</button></div>
     <div id="savedList"></div>
   </div>
 </div>
@@ -306,7 +312,8 @@
   const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); };
 
   const REASONS = ['Hook', 'Format', 'Topic', 'Editing', 'Sound', 'Humor', 'Fits my music', 'Easy to film', 'Seen it before'];
-  const LABEL = { like: '♥ Like', superlike: '★ Super like', dislike: '✕ Dislike' };
+  const LABEL = { like: '♥ Like', superlike: '★ Super like', dislike: '✕ Dislike', unavailable: "Isn't loading" };
+  const unavailChip = () => `<button type="button" class="chip warn" data-unavailable>Isn't loading</button>`;
   const DEMO = [
     { id: 'demo-1', platform: 'demo', creator: 'demo_creator', stats: { views: 1840000, likes: 210000, comments: 3100, shares: 18000 }, posted_at: new Date(Date.now() - 3 * 864e5).toISOString(), hook: '"POV: you played your song to a stranger on the tram"', format: 'Street reaction', promo_idea: 'Play the hook of your newest track to people on Kraków trams and film the first 2 seconds of their face.', why_picked: 'Demo card', emoji: '🎧' },
     { id: 'demo-2', platform: 'demo', creator: 'bedroom_producer', stats: { views: 620000, likes: 48000, comments: 900, shares: 2600 }, posted_at: new Date(Date.now() - 6 * 864e5).toISOString(), hook: 'Text on screen: "this beat took 9 minutes"', format: 'Speed-run making a beat', promo_idea: 'Time-lapse building one of your tracks from zero, ending on the finished drop.', explore: true, emoji: '🎹' },
@@ -482,6 +489,7 @@
     return `
       <div class="stamp like">LIKE</div><div class="stamp nope">NOPE</div><div class="stamp super">SUPER</div>
       <div class="media">${media}</div>
+      <div class="card-flags">${unavailChip()}</div>
       <div class="info">
         <div class="meta">
           ${p ? `<span class="badge">${esc(PLATFORM[p] || p)}</span>` : ''}
@@ -580,11 +588,14 @@
 
   function flyOut(decision, done) {
     const card = $('#card'); if (!card) return done();
-    const st = card.querySelector(decision === 'like' ? '.stamp.like' : decision === 'dislike' ? '.stamp.nope' : '.stamp.super');
-    if (st) st.style.opacity = 1;
+    if (decision !== 'unavailable') {
+      const st = card.querySelector(decision === 'like' ? '.stamp.like' : decision === 'dislike' ? '.stamp.nope' : '.stamp.super');
+      if (st) st.style.opacity = 1;
+    }
     card.classList.add('anim');
     const w = window.innerWidth;
-    card.style.transform = decision === 'superlike' ? `translateY(-120%) scale(.9)` : `translate(${decision === 'like' ? w : -w}px, 40px) rotate(${decision === 'like' ? 20 : -20}deg)`;
+    card.style.transform = decision === 'unavailable' ? 'translateY(18%) scale(.96)'
+      : decision === 'superlike' ? `translateY(-120%) scale(.9)` : `translate(${decision === 'like' ? w : -w}px, 40px) rotate(${decision === 'like' ? 20 : -20}deg)`;
     card.style.opacity = '0';
     setTimeout(done, 260);
   }
@@ -599,12 +610,18 @@
     else { pending[v.id] = entry; savePending(); logEvent(v.id, 'swipe', entry); scheduleSync(); }
     undoStack.push(v.id); if (!demo) saveUndo();
     current = null;
-    flyOut(decision, () => { render(); openSheet(v.id, decision); });
+    flyOut(decision, () => { render(); if (decision !== 'unavailable') openSheet(v.id, decision); });
   }
 
   function undo() {
     const id = undoStack.pop();
     if (!id) return toast('Nothing to undo');
+    restoreSwipe(id);
+  }
+
+  function restoreSwipe(id) {
+    if (!id) return;
+    undoStack = undoStack.filter((x) => x !== id);
     if (demo) delete demoSwipes[id];
     else {
       const was = swipeOf(id);
@@ -627,7 +644,7 @@
     sheetFor = id;
     $('#sheetTitle').textContent = decision === 'dislike' ? 'Why not?' : decision === 'superlike' ? 'Why the ★?' : 'Why ♥?';
     const sw = swipeOf(id) || { reasons: [], note: '' };
-    $('#chips').innerHTML = REASONS.map((r) => `<button class="chip ${sw.reasons?.includes(r) ? 'on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
+    $('#chips').innerHTML = unavailChip() + REASONS.map((r) => `<button class="chip ${sw.reasons?.includes(r) ? 'on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
     $('#note').value = sw.note || '';
     $('#sheet').classList.add('open');
     armSheetTimer();
@@ -646,6 +663,12 @@
   }
   $('#chips').addEventListener('click', (e) => {
     const b = e.target.closest('.chip'); if (!b || !sheetFor) return;
+    if (b.hasAttribute('data-unavailable')) {
+      const id = sheetFor;
+      patchSwipe(id, { decision: 'unavailable', reasons: [] });
+      closeSheet();
+      return;
+    }
     const sw = swipeOf(sheetFor); if (!sw) return;
     const r = b.dataset.r; const set = new Set(sw.reasons || []);
     set.has(r) ? set.delete(r) : set.add(r);
@@ -658,6 +681,11 @@
   $('#sheetDone').onclick = closeSheet;
 
   const act = (d) => decide(d);
+  $('#stage').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-unavailable]') || sheetFor) return;
+    decide('unavailable');
+  });
+
   $('#likeBtn').onclick = () => act('like');
   $('#nopeBtn').onclick = () => act('dislike');
   $('#superBtn').onclick = () => act('superlike');
@@ -707,10 +735,16 @@
         ${v.hook ? `<div class="hook" style="font-size:15px">${esc(v.hook)}</div>` : ''}
         ${v.promo_idea ? `<div class="idea"><span class="lbl">Use it for your music</span>${esc(v.promo_idea)}</div>` : ''}
         ${(s.reasons || []).length || s.note ? `<div class="tags" style="margin-top:8px">${(s.reasons || []).map((r) => `<span class="tag">${esc(r)}</span>`).join('')}${s.note ? `<span class="tag">“${esc(s.note)}”</span>` : ''}</div>` : ''}
+        ${s.decision === 'unavailable' ? `<button class="btn" data-back="${esc(s.video_id)}" style="margin-top:8px;padding:6px 10px;font-size:13px">Move back</button>` : ''}
       </div></div>`;
     }).join('') : `<div class="help">Nothing here yet.</div>`;
   }
   $('#savedBtn').onclick = () => { paintSaved(); openModal('#saved'); };
+  $('#savedList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-back]'); if (!b) return;
+    restoreSwipe(b.dataset.back); paintSaved();
+  });
+
   document.querySelectorAll('#saved .seg button').forEach((b) => b.onclick = () => {
     savedFilter = b.dataset.f; document.querySelectorAll('#saved .seg button').forEach((x) => x.classList.toggle('on', x === b)); paintSaved();
   });
@@ -754,6 +788,7 @@
   }
 
   const REASONS = ['Hook text', 'Funny', 'Relatable', 'Fits my music', 'Easy to adapt', 'Seen it before'];
+  const unavailChip = () => `<button type="button" class="chip warn" data-unavailable>Isn't loading</button>`;
   const LANG = { pl: 'Polish', en: 'English', es: 'Spanish', de: 'German', fr: 'French', pt: 'Portuguese', it: 'Italian' };
   const ROUTE = { tiktok: 'TikTok → Edits Chef', instagram: 'Instagram trial reel → Trial reels AGNT' };
 
@@ -796,7 +831,10 @@
   const swipeOf = (id) => { const p = pending[id]; if (p) return p._delete ? null : p; return remote[id] || null; };
   const effStatus = (h) => {
     if (!['found', 'liked', 'disliked'].includes(h.status)) return h.status;
-    const sw = swipeOf(h.id); return !sw ? 'found' : sw.decision === 'dislike' ? 'disliked' : 'liked';
+    const sw = swipeOf(h.id);
+    if (!sw) return 'found';
+    if (sw.decision === 'unavailable') return 'unavailable';
+    return sw.decision === 'dislike' ? 'disliked' : 'liked';
   };
   const deckList = () => hooks.filter((h) => effStatus(h) === 'found');
   const readyList = () => hooks.filter((h) => effStatus(h) === 'liked');
@@ -840,7 +878,7 @@
       if (ok) {
         for (const [id, e] of Object.entries(snap)) {
           if (e._delete) delete remote[id]; else remote[id] = e;
-          const h = hookById(id); if (h && ['found', 'liked', 'disliked'].includes(h.status)) h.status = e._delete ? 'found' : e.decision === 'dislike' ? 'disliked' : 'liked';
+          const h = hookById(id); if (h && ['found', 'liked', 'disliked'].includes(h.status)) h.status = e._delete || e.decision === 'unavailable' ? 'found' : e.decision === 'dislike' ? 'disliked' : 'liked';
           if (JSON.stringify(pending[id]) === JSON.stringify(e)) delete pending[id];
         }
         savePending();
@@ -888,6 +926,7 @@
     return `
       <div class="stamp like">LIKE</div><div class="stamp nope">NOPE</div><div class="stamp super">SUPER</div>
       <div class="media">${media}</div>
+      <div class="card-flags">${unavailChip()}</div>
       <div class="info">
         <div class="meta">
           <span class="badge">${esc(h.platform === 'instagram' ? 'Instagram' : h.platform === 'youtube' ? 'YouTube' : 'TikTok')}</span>
@@ -944,9 +983,11 @@
   }
   function flyOut(decision, done) {
     const card = $('#hCard'); if (!card) return done();
-    const st = card.querySelector(decision === 'like' ? '.stamp.like' : decision === 'dislike' ? '.stamp.nope' : '.stamp.super'); if (st) st.style.opacity = 1;
+    if (decision !== 'unavailable') {
+      const st = card.querySelector(decision === 'like' ? '.stamp.like' : decision === 'dislike' ? '.stamp.nope' : '.stamp.super'); if (st) st.style.opacity = 1;
+    }
     card.classList.add('anim'); const w = window.innerWidth;
-    card.style.transform = decision === 'superlike' ? 'translateY(-120%) scale(.9)' : `translate(${decision === 'like' ? w : -w}px, 40px) rotate(${decision === 'like' ? 20 : -20}deg)`;
+    card.style.transform = decision === 'unavailable' ? 'translateY(18%) scale(.96)' : decision === 'superlike' ? 'translateY(-120%) scale(.9)' : `translate(${decision === 'like' ? w : -w}px, 40px) rotate(${decision === 'like' ? 20 : -20}deg)`;
     card.style.opacity = '0'; setTimeout(done, 260);
   }
   function decide(decision) {
@@ -954,7 +995,7 @@
     const h = current; const entry = { hook_id: h.id, decision, reasons: [], note: '', swiped_at: new Date().toISOString() };
     pending[h.id] = entry; savePending(); logEvent(h.id, 'swipe', entry); scheduleSync();
     undoStack.push(h.id); saveUndo(); current = null;
-    flyOut(decision, () => { render(); openSheet(h.id, decision); });
+    flyOut(decision, () => { render(); if (decision !== 'unavailable') openSheet(h.id, decision); });
   }
   function undo() {
     const id = undoStack.pop(); if (!id) return toast('Nothing to undo');
@@ -975,7 +1016,7 @@
     sheetFor = id;
     $('#hSheetTitle').textContent = decision === 'dislike' ? 'Why not?' : decision === 'superlike' ? 'Why the ★?' : 'Why ♥?';
     const sw = swipeOf(id) || { reasons: [], note: '' };
-    $('#hChips').innerHTML = REASONS.map((r) => `<button class="chip ${sw.reasons?.includes(r) ? 'on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
+    $('#hChips').innerHTML = unavailChip() + REASONS.map((r) => `<button class="chip ${sw.reasons?.includes(r) ? 'on' : ''}" data-r="${esc(r)}">${esc(r)}</button>`).join('');
     $('#hNote').value = sw.note || ''; $('#hSheet').classList.add('open'); armSheetTimer();
   }
   function armSheetTimer(ms = 8000) { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => { if (document.activeElement !== $('#hNote')) closeSheet(); else armSheetTimer(); }, ms); }
@@ -984,7 +1025,9 @@
     clearTimeout(sheetTimer); sheetFor = null; $('#hNote').blur(); $('#hSheet').classList.remove('open'); paintAll();
   }
   $('#hChips').addEventListener('click', (e) => {
-    const b = e.target.closest('.chip'); if (!b || !sheetFor) return; const sw = swipeOf(sheetFor); if (!sw) return;
+    const b = e.target.closest('.chip'); if (!b || !sheetFor) return;
+    if (b.hasAttribute('data-unavailable')) { const id = sheetFor; patchSwipe(id, { decision: 'unavailable', reasons: [] }); closeSheet(); return; }
+    const sw = swipeOf(sheetFor); if (!sw) return;
     const set = new Set(sw.reasons || []); const r = b.dataset.r; set.has(r) ? set.delete(r) : set.add(r);
     b.classList.toggle('on', set.has(r)); patchSwipe(sheetFor, { reasons: [...set] }); armSheetTimer(10000);
   });
@@ -993,6 +1036,11 @@
   $('#hSheetDone').onclick = closeSheet;
   $('#hLikeBtn').onclick = () => decide('like'); $('#hNopeBtn').onclick = () => decide('dislike');
   $('#hSuperBtn').onclick = () => decide('superlike'); $('#hUndoBtn').onclick = undo;
+  $('#hStage').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-unavailable]') || sheetFor) return;
+    decide('unavailable');
+  });
+
   document.addEventListener('keydown', (e) => {
     if (document.body.dataset.view !== 'hooks' || sub !== 'swipe' || document.querySelector('.modal.open') || e.target.matches('input, textarea')) return;
     if (e.key === 'ArrowRight') decide('like'); else if (e.key === 'ArrowLeft') decide('dislike');
