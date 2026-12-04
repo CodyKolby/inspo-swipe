@@ -44,6 +44,14 @@ decision, reasons` (`Hook text, Funny, Relatable, Fits my music, Easy to adapt, 
 edits` (jsonb array: `adapted_hook_text, language, status pending_review|approved|rejected, review_note, target_platforms, posted`),
 `critic_notes, added_at`.
 
+`frame_description` now ends with a short `Text style: ...` line (fill, outline, treatment, font, weight, case, size,
+position, line count, emoji, whether the text stays static). The full structured object lives on the underlying
+`hooks.raw.text_style` (not exposed on this view): `fill_color`, `outline_color`, `treatment` (outline / background_box /
+pill / shadow / outline_and_shadow / box_and_outline / none), `font_look` (tiktok_classic, serif, handwritten, typewriter,
+…), `native_tiktok_text_tool`, `weight`, `case`, `size_relative`, `vertical_position`, `horizontal_position`, `line_count`,
+`emoji`, `text_motion` (static | changes), `readable`, `notes`. Styling is a variable Dominik may test later (e.g. yellow
+vs the usual white with a black outline); it is not a keep/drop filter for hook scout.
+
 ## How to query
 
 **REST (public key, read-only)** — the key is in `index.html` (`SB_KEY`, public by design):
